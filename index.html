@@ -1,134 +1,174 @@
 <!DOCTYPE html>
-<html lang="en-us">
+<html lang="en">
   <head>
     <meta charset="utf-8">
-    <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
-    <title>Unity Web Player | FlameBlame</title>
-    <link rel="shortcut icon" href="TemplateData/favicon.ico">
-    <link rel="stylesheet" href="TemplateData/style.css">
+    <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#0b0b0f">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230b0b0f'/%3E%3Ccircle cx='16' cy='16' r='9' fill='%23ff6b35'/%3E%3C/svg%3E">
+    <title>FlameBlame</title>
+    <style>
+      html, body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        background: #0b0b0f;
+        overflow: hidden;
+        overscroll-behavior: none;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+      #unity-container {
+        position: fixed;
+        inset: 0;
+      }
+      #unity-canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        background: #0b0b0f;
+        outline: none;
+      }
+      #unity-loading {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 18px;
+        font-family: system-ui, -apple-system, sans-serif;
+        color: #cfd3e1;
+        font-size: 15px;
+        letter-spacing: 0.06em;
+      }
+      #unity-progress {
+        width: 60%;
+        max-width: 320px;
+        height: 4px;
+        border-radius: 2px;
+        background: #23252e;
+        overflow: hidden;
+      }
+      #unity-progress-fill {
+        width: 0%;
+        height: 100%;
+        background: #ff6b35;
+        transition: width 0.15s linear;
+      }
+      #unity-warning {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 0;
+        font-family: system-ui, sans-serif;
+        font-size: 13px;
+        display: none;
+      }
+      #unity-warning div {
+        padding: 8px 12px;
+        background: #2a2d3a;
+        color: #ffd166;
+      }
+      #unity-warning div.error {
+        background: #7a1d1d;
+        color: #fff;
+      }
+      #unity-enterfull {
+        position: absolute;
+        right: 10px;
+        bottom: 10px;
+        padding: 8px 12px;
+        border-radius: 8px;
+        border: 1px solid #3a3f52;
+        background: rgba(20, 22, 30, 0.7);
+        color: #cfd3e1;
+        font: 12px system-ui, sans-serif;
+        cursor: pointer;
+        opacity: 0.65;
+        transition: opacity 0.15s ease;
+      }
+      #unity-enterfull:hover {
+        opacity: 1;
+      }
+    </style>
   </head>
   <body>
-    <div id="unity-container" class="unity-desktop">
-      <canvas id="unity-canvas" width=960 height=600 tabindex="-1"></canvas>
-      <div id="unity-loading-bar">
-        <div id="unity-logo"></div>
-        <div id="unity-progress-bar-empty">
-          <div id="unity-progress-bar-full"></div>
-        </div>
+    <div id="unity-container">
+      <canvas id="unity-canvas" width="1280" height="720" tabindex="-1"></canvas>
+      <div id="unity-loading">
+        <div>LOADING FlameBlame</div>
+        <div id="unity-progress"><div id="unity-progress-fill"></div></div>
       </div>
-      <div id="unity-warning"> </div>
-      <div id="unity-footer">
-        <div id="unity-logo-title-footer"></div>
-        <div id="unity-fullscreen-button"></div>
-        <div id="unity-build-title">FlameBlame</div>
-      </div>
+      <div id="unity-warning"></div>
+      <button id="unity-enterfull" title="Fullscreen">⛶</button>
     </div>
     <script>
       var canvas = document.querySelector("#unity-canvas");
+      var loading = document.querySelector("#unity-loading");
+      var fill = document.querySelector("#unity-progress-fill");
+      var fullBtn = document.querySelector("#unity-enterfull");
 
-      // Shows a temporary message banner/ribbon for a few seconds, or
-      // a permanent error message on top of the canvas if type=='error'.
-      // If type=='warning', a yellow highlight color is used.
-      // Modify or remove this function to customize the visually presented
-      // way that non-critical warnings and error messages are presented to the
-      // user.
       function unityShowBanner(msg, type) {
-        var warningBanner = document.querySelector("#unity-warning");
-        function updateBannerVisibility() {
-          warningBanner.style.display = warningBanner.children.length ? 'block' : 'none';
-        }
-        var div = document.createElement('div');
+        var banner = document.querySelector("#unity-warning");
+        var div = document.createElement("div");
         div.innerHTML = msg;
-        warningBanner.appendChild(div);
-        if (type == 'error') div.style = 'background: red; padding: 10px;';
-        else {
-          if (type == 'warning') div.style = 'background: yellow; padding: 10px;';
-          setTimeout(function() {
-            warningBanner.removeChild(div);
-            updateBannerVisibility();
+        if (type === "error") div.className = "error";
+        banner.appendChild(div);
+        banner.style.display = "block";
+        if (type !== "error") {
+          setTimeout(function () {
+            if (div.parentNode) div.parentNode.removeChild(div);
+            banner.style.display = banner.children.length ? "block" : "none";
           }, 5000);
         }
-        updateBannerVisibility();
       }
 
-      var buildUrl = "Build";
-      var loaderUrl = buildUrl + "/WebGL.loader.js";
       var config = {
         arguments: [],
-        dataUrl: buildUrl + "/WebGL.data.unityweb",
-        frameworkUrl: buildUrl + "/WebGL.framework.js.unityweb",
-        codeUrl: buildUrl + "/WebGL.wasm.unityweb",
-        symbolsUrl: buildUrl + "/WebGL.symbols.json.unityweb",
+        dataUrl: "Build/WebGL.data.unityweb",
+        frameworkUrl: "Build/WebGL.framework.js.unityweb",
+        codeUrl: "Build/WebGL.wasm.unityweb",
+        symbolsUrl: "Build/WebGL.symbols.json.unityweb",
         streamingAssetsUrl: "StreamingAssets",
-        companyName: "DefaultCompany",
+        companyName: "sniveler-code",
         productName: "FlameBlame",
         productVersion: "1.0",
         showBanner: unityShowBanner,
-        // errorHandler: function(err, url, line) {
-        //    alert("error " + err + " occurred at line " + line);
-        //    // Return 'true' if you handled this error and don't want Unity
-        //    // to process it further, 'false' otherwise.
-        //    return true;
-        // },
+        devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+        matchWebGLToCanvasSize: true
       };
 
-      // By default, Unity keeps WebGL canvas render target size matched with
-      // the DOM size of the canvas element (scaled by window.devicePixelRatio)
-      // Set this to false if you want to decouple this synchronization from
-      // happening inside the engine, and you would instead like to size up
-      // the canvas DOM size and WebGL render target sizes yourself.
-      // config.matchWebGLToCanvasSize = false;
-
-      // If you would like all file writes inside Unity Application.persistentDataPath
-      // directory to automatically persist so that the contents are remembered when
-      // the user revisits the site the next time, uncomment the following line:
-      // config.autoSyncPersistentDataPath = true;
-      // This autosyncing is currently not the default behavior to avoid regressing
-      // existing user projects that might rely on the earlier manual
-      // JS_FileSystem_Sync() behavior, but in future Unity version, this will be
-      // expected to change.
-
-      if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) {
-        // Mobile device style: fill the whole browser client area with the game canvas:
-
-        var meta = document.createElement('meta');
-        meta.name = 'viewport';
-        meta.content = 'width=device-width, height=device-height, initial-scale=1.0, user-scalable=no, shrink-to-fit=yes';
-        document.getElementsByTagName('head')[0].appendChild(meta);
-        document.querySelector("#unity-container").className = "unity-mobile";
-        canvas.className = "unity-mobile";
-
-        // To lower canvas resolution on mobile devices to gain some
-        // performance, uncomment the following line:
-        // config.devicePixelRatio = 1;
-
-
-      } else {
-        // Desktop style: Render the game canvas in a window that can be maximized to fullscreen:
-        canvas.style.width = "960px";
-        canvas.style.height = "600px";
+      function openFullscreen() {
+        var el = document.documentElement;
+        var req = el.requestFullscreen || el.webkitRequestFullscreen || el.msRequestFullscreen;
+        if (req) req.call(el).catch(function () {});
       }
 
-      document.querySelector("#unity-loading-bar").style.display = "block";
+      fullBtn.addEventListener("click", function (e) {
+        e.stopPropagation();
+        if (window.unityInstance) window.unityInstance.SetFullscreen(1);
+        else openFullscreen();
+      });
 
       var script = document.createElement("script");
-      script.src = loaderUrl;
-      script.onload = () => {
-        createUnityInstance(canvas, config, (progress) => {
-          document.querySelector("#unity-progress-bar-full").style.width = 100 * progress + "%";
-              }).then((unityInstance) => {
-                document.querySelector("#unity-loading-bar").style.display = "none";
-                document.querySelector("#unity-fullscreen-button").onclick = () => {
-                  unityInstance.SetFullscreen(1);
-                };
-
-              }).catch((message) => {
-                alert(message);
-              });
-            };
-
+      script.src = "Build/WebGL.loader.js";
+      script.onload = function () {
+        createUnityInstance(canvas, config, function (progress) {
+          fill.style.width = (100 * progress) + "%";
+        }).then(function (instance) {
+          loading.style.display = "none";
+          window.unityInstance = instance;
+        }).catch(function (message) {
+          loading.style.display = "none";
+          unityShowBanner(String(message), "error");
+        });
+      };
       document.body.appendChild(script);
-
     </script>
   </body>
 </html>
